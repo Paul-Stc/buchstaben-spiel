@@ -211,7 +211,7 @@ function viewHome(){
   <div class="set"><span>Siegpunkte</span><span><input type="range" min="5" max="20" value="${S.target}" data-a="target"> <b id="v-target">${S.target}</b></span></div>`
   :`<div class="set"><span>Zeit pro Person</span><span><input type="range" min="30" max="120" step="10" value="${S.tRun}" data-a="tRun"> <b id="v-tRun">${S.tRun}</b> s</span></div>
   <div class="set"><span>Runden</span><span><input type="range" min="3" max="10" value="${S.rounds}" data-a="rounds"> <b id="v-rounds">${S.rounds}</b></span></div>`}
-  <div class="set"><span>Themen vorlesen</span><input type="checkbox" ${S.voice?"checked":""} data-a="voice"></div>
+  <div class="set"><span>Themen vorlesen${"speechSynthesis" in window?"":" (hier nicht verfügbar)"}</span><input type="checkbox" ${S.voice?"checked":""} data-a="voice"></div>
   <div class="spacer"></div>
   <div class="sticky"><button class="primary" style="width:100%;min-height:60px;font-size:18px" data-a="start">Neues Spiel starten</button></div>`;
 }
