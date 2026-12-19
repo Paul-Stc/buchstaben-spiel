@@ -244,7 +244,7 @@ function viewRules(){
   <li>Wer zuerst die Siegpunkte erreicht, gewinnt.</li></ul>
   <h2>RUNDE</h2><ul>
   <li>Es spielt immer nur eine Person mit eigenem Timer. Eine zweite Person bedient das Handy und prüft die Antworten.</li>
-  <li>Gültige Antwort: NEXT drücken, das nächste Thema erscheint. Pro Person darf ein Thema übersprungen werden.</li>
+  <li>Gültige Antwort: WEITER drücken, das nächste Thema erscheint. Pro Person darf ein Thema übersprungen werden.</li>
   <li>Jede abgelegte Karte zählt 1 Punkt. Nach Ablauf der Zeit ist die nächste Person dran. Wer alle 8 Karten ablegt, ist sofort fertig.</li>
   <li>Nach der eingestellten Rundenzahl gewinnt, wer die meisten Punkte hat.</li></ul>
   <h2>Für beide Modi</h2><ul>
@@ -398,7 +398,7 @@ function rnPaint(){
     <div class="time" id="tn">${T?Math.ceil(T.left):""}</div>
     <div class="bar"><i id="tb"></i></div>
   </div>
-  <button class="primary" data-a="rn-next" style="min-height:84px;font-size:24px;width:100%">NEXT ✓</button>
+  <button class="primary" data-a="rn-next" style="min-height:84px;font-size:24px;width:100%">WEITER ✓</button>
   <div class="row" style="margin-top:10px"><button data-a="rn-skip" ${RN.skipped?"disabled":""}>Überspringen</button><button data-a="pause">⏸ Pause</button></div>`;
   paintTime();
 }
