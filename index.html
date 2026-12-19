@@ -80,6 +80,23 @@ input[type=text]:focus{outline:none;border-color:var(--accent)}
 .pick button{display:flex;justify-content:space-between;align-items:center;text-align:left}
 .pick button[aria-pressed=true]{background:var(--accent);color:#14121f}
 .trophy{font-size:56px;text-align:center}
+.table{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;text-align:center}
+.table .topic{font-size:clamp(26px,8.4vw,44px);font-weight:800;line-height:1.1;letter-spacing:-.01em;overflow-wrap:anywhere;min-height:2.4em;display:flex;align-items:center;justify-content:center;width:100%}
+.table .topic.flip{transform:rotate(180deg)}
+.table .topic.act{color:var(--bad)}
+.ring{position:relative;width:min(64vw,290px);aspect-ratio:1;min-height:0;padding:0;border-radius:50%;background:var(--surface);flex:none}
+.ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.ring .bg{fill:none;stroke:var(--surface2);stroke-width:7}
+.ring .fg{fill:none;stroke:url(#rb);stroke-width:7;stroke-linecap:round;stroke-dasharray:282.74;stroke-dashoffset:0}
+.ring.low .fg{stroke:var(--bad)}
+.ring .rc{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;font-size:clamp(30px,10vw,44px);font-weight:800;letter-spacing:.02em}
+.ring .rc small{font-size:16px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.ring.low .rc small{color:var(--bad)}
+.ring.low{animation:pulse .5s ease-in-out infinite alternate}
+@keyframes pulse{to{transform:scale(1.03)}}
+.icon{min-height:44px;width:44px;padding:0;flex:none;font-size:20px}
+.bar2{display:flex;justify-content:space-between;align-items:center;width:100%;gap:8px}
+.bar2 .meta{flex:1;font-size:14px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media (max-height:640px){.time{font-size:52px}.big{min-height:0}}
 </style>
@@ -116,7 +133,7 @@ const ACTIONS = [
 const NUM_PTS = n => n===2?[1,0]: n===3?[2,1,0] : [3,2,...Array(n-3).fill(1),0];
 
 /* ---------- Zustand ---------- */
-const DEF = {mode:"nonstop",cats:["original","family"],players:["Spieler 1","Spieler 2"],tNon:25,tRun:60,target:10,rounds:5,voice:true,tick:true,voiceName:"",actions:true};
+const DEF = {mode:"nonstop",cats:["original","family"],players:["Spieler 1","Spieler 2"],tNon:25,tRun:60,target:10,rounds:5,voice:true,tick:true,mirror:true,mute:false,voiceName:"",actions:true};
 const load=(k,d)=>{try{return Object.assign({},d,JSON.parse(localStorage.getItem(k)||"{}"))}catch(e){return {...d}}};
 let S = load("bs-set",DEF);
 let G = null; try{G=JSON.parse(localStorage.getItem("bs-game")||"null")}catch(e){}
@@ -140,7 +157,7 @@ function pickVoice(){
 }
 if(hasSpeech){pickVoice();speechSynthesis.onvoiceschanged=()=>{pickVoice();if(cur==="home"&&!$(".sheet")&&!document.activeElement.matches("input,select"))viewHome()}}
 function say(t){
-  if(!S.voice||!("speechSynthesis" in window)) return;
+  if(S.mute||!S.voice||!("speechSynthesis" in window)) return;
   try{
     speechSynthesis.cancel();
     const u=new SpeechSynthesisUtterance(t);
@@ -151,6 +168,7 @@ function say(t){
 const stopSay=()=>{sayTok++;try{speechSynthesis.cancel()}catch(e){}};
 let ac=null;
 function sfx(n,a){
+  if(S.mute) return;
   try{
     ac=ac||new (window.AudioContext||window.webkitAudioContext)();
     if(ac.state==="suspended") ac.resume();
@@ -233,6 +251,7 @@ function viewHome(){
   <div class="set"><span>Siegpunkte</span><span><input type="range" min="5" max="20" value="${S.target}" data-a="target"> <b id="v-target">${S.target}</b></span></div>`
   :`<div class="set"><span>Zeit pro Person</span><span><input type="range" min="30" max="120" step="10" value="${S.tRun}" data-a="tRun"> <b id="v-tRun">${S.tRun}</b> s</span></div>
   <div class="set"><span>Runden</span><span><input type="range" min="3" max="10" value="${S.rounds}" data-a="rounds"> <b id="v-rounds">${S.rounds}</b></span></div>`}
+  <div class="set"><span>Thema auch kopfüber zeigen</span><input type="checkbox" ${S.mirror?"checked":""} data-a="mirror"></div>
   <div class="set"><span>Tickendes Timer-Geräusch</span><input type="checkbox" ${S.tick?"checked":""} data-a="tick"></div>
   <div class="set"><span>Themen vorlesen${"speechSynthesis" in window?"":" (hier nicht verfügbar)"}</span><input type="checkbox" ${S.voice?"checked":""} data-a="voice"></div>
   ${(()=>{const v=deVoices();return v.length?`<div class="set"><span>Stimme</span><select data-a="voiceName" aria-label="Stimme"><option value="">Automatisch</option>${v.map(x=>`<option value="${esc(x.name)}" ${x.name===S.voiceName?"selected":""}>${esc(x.name)}</option>`).join("")}</select></div>`:hasSpeech?`<p class="muted">Keine deutsche Stimme gefunden. Auf dem iPhone unter Einstellungen, Bedienungshilfen, Gesprochene Inhalte, Stimmen eine deutsche Stimme laden.</p>`:""})()}
@@ -283,12 +302,13 @@ function tick(dt){
   paintTime();
   if(T.left<=0){sfx("end");const f=T.onEnd;T=null;f()}
 }
+const ringSvg='<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="rb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4d8d"/><stop offset=".25" stop-color="#ffb347"/><stop offset=".5" stop-color="#ffe94d"/><stop offset=".75" stop-color="#5ee6a8"/><stop offset="1" stop-color="#4da6ff"/></linearGradient></defs><circle class="bg" cx="50" cy="50" r="45"/><circle class="fg" id="tr" cx="50" cy="50" r="45"/></svg>';
 function paintTime(){
   if(!T) return;
-  const n=$("#tn"),b=$("#tb");
+  const n=$("#tn"),r=$("#tr");
   const low=T.left<=5;
-  if(n){n.textContent=Math.max(0,Math.ceil(T.left));n.classList.toggle("low",low)}
-  if(b){b.style.transform=`scaleX(${Math.max(0,T.left/T.dur)})`;b.parentElement.classList.toggle("low",low)}
+  if(n) n.textContent=Math.max(0,Math.ceil(T.left))+" s";
+  if(r){r.style.strokeDashoffset=282.74*(1-Math.max(0,T.left/T.dur));r.closest(".ring").classList.toggle("low",low)}
 }
 function setTimer(dur,onEnd,quiet){T={left:dur,dur,paused:false,onEnd,quiet:!!quiet,nt:1};prevCeil=Math.ceil(dur)}
 
@@ -330,17 +350,14 @@ function nsNext(first){
   nsPaint();
 }
 function nsPaint(){
-  const it=NS.item;
-  app.innerHTML=`
-  <div class="stage">
-    <div class="meta">Runde ${G.round} · Thema ${NS.n} · Ziel ${G.target} Punkte</div>
-    ${NS.rule?`<div class="rule"><small>Aktive Regel</small>${esc(NS.rule)}</div>`:""}
-    <div class="kind ${it.type==="action"?"act":""}">${it.type==="action"?"AKTION":"THEMA"}</div>
-    <div class="big" data-a="reread" aria-live="polite">${esc(it.text)}</div>
-    <div class="time" id="tn">${T?Math.ceil(T.left):""}</div>
-    <div class="bar"><i id="tb"></i></div>
-  </div>
-  <div class="row"><button data-a="pause" style="min-height:64px;font-size:18px">⏸ STOP</button><button class="ghost" data-a="endround" style="min-height:64px">Runde beenden</button></div>`;
+  const it=NS.item,act=it.type==="action";
+  app.innerHTML=`<div class="table">
+    <div class="bar2"><span class="meta">Runde ${G.round} · Thema ${NS.n} · Ziel ${G.target}</span><button class="icon ghost" data-a="mute" aria-label="Ton an oder aus">${S.mute?"🔇":"🔊"}</button></div>
+    ${S.mirror?`<div class="topic flip ${act?"act":""}" aria-hidden="true">${esc(it.text)}</div>`:""}
+    <button class="ring" data-a="pause" aria-label="Pause">${ringSvg}<span class="rc">STOP<small id="tn"></small></span></button>
+    <div class="topic ${act?"act":""}" data-a="reread" aria-live="polite">${act?"<span>AKTION<br></span>":""}${esc(it.text)}</div>
+    ${NS.rule?`<div class="rule" style="width:100%"><small>Aktive Regel</small>${esc(NS.rule)}</div>`:""}
+  </div>`;
   paintTime();
 }
 function nsPause(){
@@ -350,6 +367,7 @@ function nsPause(){
   <button class="primary" data-a="resume-ns" style="min-height:64px;font-size:18px">Weiter</button>
   <button data-a="skip">Thema überspringen</button>
   <button data-a="scores">Spielstand</button>
+  <button data-a="endround">Runde beenden</button>
   <button data-a="rules">Regeln</button>
   <button class="ghost" data-a="home">Zum Menü</button>`;
   document.body.appendChild(d);
@@ -401,16 +419,13 @@ function rnGo(){
   sayLater(RN.topic);rnPaint();startLoop();
 }
 function rnPaint(){
-  app.innerHTML=`<div class="stage">
-    <div class="meta">${esc(G.names[G.turn])} · Runde ${G.round} von ${G.rounds}</div>
+  app.innerHTML=`<div class="table">
+    <div class="bar2"><span class="meta">${esc(G.names[G.turn])} · Runde ${G.round} von ${G.rounds}</span><button class="icon ghost" data-a="mute" aria-label="Ton an oder aus">${S.mute?"🔇":"🔊"}</button></div>
     <div class="cnt"><b>${RN.count}</b> von 8 Karten</div>
-    <div class="kind">THEMA</div>
-    <div class="big" data-a="reread" aria-live="polite">${esc(RN.topic)}</div>
-    <div class="time" id="tn">${T?Math.ceil(T.left):""}</div>
-    <div class="bar"><i id="tb"></i></div>
-  </div>
-  <button class="primary" data-a="rn-next" style="min-height:84px;font-size:24px;width:100%">WEITER ✓</button>
-  <div class="row" style="margin-top:10px"><button data-a="rn-skip" ${RN.skipped?"disabled":""}>Überspringen</button><button data-a="pause">⏸ Pause</button></div>`;
+    <div class="topic" data-a="reread" aria-live="polite">${esc(RN.topic)}</div>
+    <button class="ring" data-a="rn-next" aria-label="Weiter">${ringSvg}<span class="rc">WEITER<small id="tn"></small></span></button>
+    <div class="row" style="width:100%"><button data-a="rn-skip" ${RN.skipped?"disabled":""}>Überspringen</button><button data-a="pause">⏸ Pause</button></div>
+  </div>`;
   paintTime();
 }
 function rnNext(){
@@ -484,6 +499,7 @@ document.addEventListener("click",e=>{
     case "scores":showScores(false);break;
     case "home":{const p=$("#pz");if(p)p.remove();stopLoop();T=null;viewHome();break}
     case "pause":sfx("click");cur==="rn"?rnPause():nsPause();break;
+    case "mute":S.mute=!S.mute;saveS();stopSay();el.textContent=S.mute?"🔇":"🔊";break;
     case "resume-ns":sfx("click");nsResume();break;
     case "skip":nsSkip();break;
     case "reread":if(T&&!T.paused)say((NS&&cur==="ns"&&NS.item.type==="action"?"Aktion! ":"")+(cur==="rn"?RN.topic:NS.item.text));break;
@@ -505,7 +521,7 @@ document.addEventListener("input",e=>{
   const el=e.target,a=el.dataset.a;if(!a)return;
   if(a==="name"){S.players[+el.dataset.i]=el.value.slice(0,16);saveS();return}
   if(a==="voiceName"){S.voiceName=el.value;saveS();pickVoice();say("Hallo, so klinge ich.");return}
-  if(a==="voice"||a==="actions"||a==="tick"){S[a]=el.checked;saveS();if(a==="voice"&&el.checked)say("Test");return}
+  if(a==="voice"||a==="actions"||a==="tick"||a==="mirror"){S[a]=el.checked;saveS();if(a==="voice"&&el.checked)say("Test");return}
   if(["tNon","tRun","target","rounds"].includes(a)){S[a]=+el.value;const o=$("#v-"+a);if(o)o.textContent=el.value;saveS()}
 });
 
