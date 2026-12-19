@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14121f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Buchstaben-Spiel</title>
+<style>
+:root{
+  --bg:#14121f; --surface:#1f1b2e; --surface2:#2a2540; --text:#f4f1ff; --muted:#a79fc4;
+  --non:#8b7bff; --run:#ffb347; --ok:#5ee6a8; --bad:#ff5d73; --accent:var(--non);
+  --r:18px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+body{min-height:100dvh}
+#app{min-height:100dvh;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 16px);max-width:560px;margin:0 auto}
+body.run{--accent:var(--run)}
+h1{font-size:30px;margin:18px 0 4px;letter-spacing:-.02em;font-weight:800}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin:24px 0 8px;font-weight:700}
+p{margin:0 0 8px}
+.muted{color:var(--muted)}
+button{font:inherit;color:inherit;border:0;border-radius:14px;min-height:52px;padding:0 18px;background:var(--surface2);font-weight:700;cursor:pointer}
+button:active{transform:scale(.97)}
+button.primary{background:var(--accent);color:#14121f}
+button.ghost{background:transparent;border:2px solid var(--surface2)}
+button.danger{background:var(--bad);color:#14121f}
+button:disabled{opacity:.4}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.top{display:flex;justify-content:space-between;align-items:flex-start}
+.top button{min-height:44px;flex:none}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mode{background:var(--surface);border:2px solid transparent;border-radius:var(--r);padding:14px;text-align:left;min-height:96px}
+.mode b{display:block;font-size:20px;margin-bottom:4px}
+.mode small{color:var(--muted);font-weight:500}
+.mode[aria-pressed=true].n{border-color:var(--non)}
+.mode[aria-pressed=true].r{border-color:var(--run)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;border:2px solid var(--surface2);background:transparent}
+.chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#14121f}
+input[type=text]{width:100%;min-height:48px;border-radius:12px;border:2px solid var(--surface2);background:var(--surface);color:var(--text);font:inherit;padding:0 14px}
+input[type=text]:focus{outline:none;border-color:var(--accent)}
+.prow{display:flex;gap:8px;margin-bottom:8px}
+.prow button{width:48px;padding:0;flex:none}
+.set{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--surface2)}
+.set input[type=range]{accent-color:var(--accent);width:150px}
+.set input[type=checkbox]{width:26px;height:26px;accent-color:var(--accent)}
+.spacer{flex:1}
+.sticky{position:sticky;bottom:0;padding-top:12px;background:linear-gradient(transparent,var(--bg) 30%)}
+.stage{flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center;gap:14px;padding:12px 0}
+.meta{color:var(--muted);font-weight:600}
+.kind{font-size:13px;letter-spacing:.2em;font-weight:800;color:var(--accent)}
+.kind.act{color:var(--bad)}
+.big{font-size:clamp(34px,10vw,56px);font-weight:800;line-height:1.08;letter-spacing:-.02em;overflow-wrap:anywhere;min-height:2.2em;display:flex;align-items:center;justify-content:center}
+.time{font-size:72px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+.time.low{color:var(--bad)}
+.bar{height:12px;border-radius:6px;background:var(--surface2);overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:left;transition:transform .12s linear}
+.bar.low i{background:var(--bad)}
+.rule{background:var(--surface);border-left:5px solid var(--bad);border-radius:12px;padding:10px 14px;text-align:left;font-weight:600}
+.rule small{display:block;color:var(--muted);font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:11px}
+.cnt{font-size:20px;font-weight:700}
+.cnt b{font-size:40px;color:var(--accent)}
+.overlay{position:fixed;inset:0;background:rgba(20,18,31,.96);display:flex;flex-direction:column;justify-content:center;gap:12px;padding:24px;max-width:560px;margin:0 auto;z-index:5}
+.overlay h1{text-align:center;margin:0 0 8px}
+.sheet{position:fixed;inset:0;background:var(--bg);overflow:auto;padding:env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 24px);z-index:6}
+.sheet .in{max-width:560px;margin:0 auto}
+.sheet ul{padding-left:20px;margin:0 0 8px}.sheet li{margin-bottom:6px}
+.score{display:flex;align-items:center;gap:10px;margin:8px 0}
+.score .n{width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.score .b{flex:1;height:22px;background:var(--surface);border-radius:8px;overflow:hidden}
+.score .b i{display:block;height:100%;background:var(--accent);border-radius:8px;transition:width .4s}
+.score .v{width:34px;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.pick{display:grid;gap:10px;margin:12px 0}
+.pick button{display:flex;justify-content:space-between;align-items:center;text-align:left}
+.pick button[aria-pressed=true]{background:var(--accent);color:#14121f}
+.trophy{font-size:56px;text-align:center}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media (max-height:640px){.time{font-size:52px}.big{min-height:0}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+"use strict";
+/* ---------- Inhalte ---------- */
+const TOPICS = {
+  original: ["Tiere im Zoo","Dinge im Kühlschrank","Berufe","Städte in Europa","Dinge am Strand","Filme","Länder","Obstsorten","Gemüsesorten","Sportarten","Dinge im Badezimmer","Getränke","Süßigkeiten","Musikinstrumente","Dinge, die man in den Urlaub einpackt","Kleidungsstücke","Automarken","Dinge in der Schule","Dinge im Büro","Fahrzeuge","Haustiere","Gewürze und Kräuter","Dinge im Wald","Blumen und Pflanzen","Märchenfiguren","Dinge, die man auf dem Markt kauft","Berühmte Persönlichkeiten","Dinge im Wohnzimmer","Bauwerke und Gebäude","Brett- und Kartenspiele","Dinge, die rund sind","Essen ohne Kochen","Flüsse und Seen","Dinge, die Lärm machen","Werkzeuge","Dinge im Garten","Dinge, die rot sind","Dinge im Supermarkt","Gerichte aus dem Ofen","Dinge auf einer Baustelle"],
+  party: ["Dinge, die man auf eine Party mitbringt","Peinliche Situationen","Ausreden fürs Zuspätkommen","Cocktails und Longdrinks","Dinge, die man heimlich macht","Dinge für ein erstes Date","Dinge im Nachttisch","Milde Schimpfwörter","Dinge, die man im Club findet","Spitznamen","Dinge, die man bei einem Kater braucht","Dinge, die man auf Social Media postet","Dinge, die nerven","Ausreden, wenn man keine Lust hat","Dinge, die man verheimlicht","Dinge, die man im Urlaub bereut","Snacks für den Filmabend","Trinkspiele und Partyspiele","Streitthemen in Beziehungen","Dinge auf einer Hochzeit","Verbotene Dinge im Flugzeug","Dinge, die man nach Mitternacht tut","Dinge, die man lieber nicht liest","Dinge, die man nie seiner Mutter erzählt","Dinge, die man auf dem Handy versteckt"],
+  family: ["Dinge, die man sonntags macht","Dinge im Kinderzimmer","Weihnachtliches","Hausarbeiten","Dinge beim Camping","Familienausflüge","Dinge, die Opa sagt","Dinge im Kofferraum","Dinge zum Frühstück","Dinge auf dem Spielplatz","Dinge, die Mama ständig sucht","Dinge zum Geburtstag","Dinge im Schwimmbad","Dinge beim Grillen","Dinge, die man im Herbst macht","Gesellschaftsspiele","Dinge, die man bei Regen tut","Dinge im Keller","Dinge, die man verleiht","Dinge im Bastelschrank"],
+  kids: ["Tiere auf dem Bauernhof","Dinge im Schulranzen","Comicfiguren","Eissorten","Dinge im Zirkus","Dinge, die fliegen","Dinge im Meer","Dinge im Pausenbrot","Spielzeuge","Dinge, die klein sind","Superhelden","Dinge im Dschungel","Dinge, die süß sind","Dinge auf dem Geburtstagstisch","Dinge zum Zähneputzen","Zeichentrickfiguren","Dinge im Weltall","Dinge, die piksen","Sportgeräte","Dinge im Winter","Dinge, die man streicheln kann","Dinge mit Rädern","Dinge im Klassenzimmer","Dinge, die glitzern","Dinge, die Angst machen"]
+};
+const CAT_NAMES = {original:"Original",party:"Party",family:"Family",kids:"Kids"};
+const ACTIONS = [
+  {k:"once",t:"Dreht alle eure Karten um. Der Buchstabe auf der Rückseite zählt."},
+  {k:"once",t:"Wer die meisten Karten hat, legt eine Karte ab."},
+  {k:"once",t:"Wer die wenigsten Karten hat, zieht eine Karte."},
+  {k:"once",t:"Gebt eine Karte an die Person links von euch."},
+  {k:"once",t:"Tauscht eine Karte mit einer Person eurer Wahl."},
+  {k:"once",t:"Alle ziehen eine Karte."},
+  {k:"rule",t:"Antworten nur im Flüsterton."},
+  {k:"rule",t:"Antworten nur im Stehen."},
+  {k:"rule",t:"Es zählt der letzte Buchstabe des Begriffs."},
+  {k:"rule",t:"Jeder Begriff braucht mindestens zwei Silben."},
+  {k:"rule",t:"Vor jeder Antwort einmal klatschen."},
+  {k:"rule",t:"Antworten im Roboter-Ton."},
+  {k:"rule",t:"Eine Hand bleibt auf dem Kopf."},
+  {k:"rule",t:"Jede Antwort wird dazu pantomimisch gezeigt."}
+];
+const NUM_PTS = n => n===2?[1,0]: n===3?[2,1,0] : [3,2,...Array(n-3).fill(1),0];
+
+/* ---------- Zustand ---------- */
+const DEF = {mode:"nonstop",cats:["original","family"],players:["Spieler 1","Spieler 2"],tNon:25,tRun:60,target:10,rounds:5,voice:true,actions:true};
+const load=(k,d)=>{try{return Object.assign({},d,JSON.parse(localStorage.getItem(k)||"{}"))}catch(e){return {...d}}};
+let S = load("bs-set",DEF);
+let G = null; try{G=JSON.parse(localStorage.getItem("bs-game")||"null")}catch(e){}
+const saveS=()=>{try{localStorage.setItem("bs-set",JSON.stringify(S))}catch(e){}};
+const saveG=()=>{try{G?localStorage.setItem("bs-game",JSON.stringify(G)):localStorage.removeItem("bs-game")}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=s=>document.querySelector(s);
+const app=$("#app");
+
+/* ---------- Sprache, Ton, Display ---------- */
+let voice=null;
+function pickVoice(){
+  if(!("speechSynthesis" in window)) return;
+  const v=speechSynthesis.getVoices().filter(x=>x.lang&&x.lang.toLowerCase().startsWith("de"));
+  voice=v.find(x=>x.localService)||v[0]||null;
+}
+if("speechSynthesis" in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+function say(t){
+  if(!S.voice||!("speechSynthesis" in window)) return;
+  try{
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(t);
+    u.lang="de-DE"; if(voice) u.voice=voice; u.rate=1;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+const stopSay=()=>{try{speechSynthesis.cancel()}catch(e){}};
+let ac=null;
+function beep(freq=880,dur=.12){
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    if(ac.state==="suspended") ac.resume();
+    const o=ac.createOscillator(),g=ac.createGain();
+    o.frequency.value=freq;o.connect(g);g.connect(ac.destination);
+    g.gain.setValueAtTime(.18,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+dur);
+    o.start();o.stop(ac.currentTime+dur);
+  }catch(e){}
+}
+let wl=null;
+async function keepAwake(on){
+  try{
+    if(on&&"wakeLock" in navigator&&!wl){wl=await navigator.wakeLock.request("screen");wl.onrelease=()=>{wl=null}}
+    if(!on&&wl){await wl.release();wl=null}
+  }catch(e){}
+}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&cur) keepAwake(true)});
+
+/* ---------- Helfer ---------- */
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+let deck=[];
+function drawTopic(){
+  if(!deck.length) deck=shuffle(S.cats.flatMap(c=>TOPICS[c]));
+  return deck.pop();
+}
+let adeck=[];
+function drawAction(){ if(!adeck.length) adeck=shuffle(ACTIONS); return adeck.pop(); }
+const sheetOpen=()=>!!$(".sheet");
+function sheet(html){
+  closeSheet();
+  const d=document.createElement("div");d.className="sheet";d.innerHTML='<div class="in">'+html+'</div>';
+  document.body.appendChild(d);
+}
+function closeSheet(){const s=$(".sheet");if(s)s.remove()}
+function scoreHtml(){
+  const max=Math.max(S.target||10,...G.scores,1);
+  return G.names.map((n,i)=>`<div class="score"><span class="n">${esc(n)}</span><span class="b"><i style="width:${G.scores[i]/max*100}%"></i></span><span class="v">${G.scores[i]}</span></div>`).join("");
+}
+
+/* ---------- Ansichten ---------- */
+let cur="home";
+function setMode(m){document.body.classList.toggle("run",m==="runde")}
+
+function viewHome(){
+  cur="home";stopLoop();keepAwake(false);stopSay();closeSheet();setMode(S.mode);
+  const non=S.mode==="nonstop";
+  app.innerHTML=`
+  <div class="top"><div><h1>Buchstaben-Spiel</h1><p class="muted">Dein Handy ist der Spielleiter. Die Buchstabenkarten liegen auf dem Tisch.</p></div>
+  <button data-a="rules" aria-label="Regeln">Regeln</button></div>
+  ${G&&!G.over?`<button class="primary" style="width:100%;margin-top:14px" data-a="resume">Spiel fortsetzen · Runde ${G.round} · ${esc(G.mode==="nonstop"?"NONSTOP":"RUNDE")}</button>`:""}
+  <h2>Modus</h2>
+  <div class="modes">
+    <button class="mode n" aria-pressed="${non}" data-a="mode" data-v="nonstop"><b>NONSTOP</b><small>Alle gleichzeitig, Timer pro Thema, Aktionen. Ab 4 Personen am besten.</small></button>
+    <button class="mode r" aria-pressed="${!non}" data-a="mode" data-v="runde"><b>RUNDE</b><small>Eine Person nach der anderen, eigener Timer. Ideal zu zweit oder dritt.</small></button>
+  </div>
+  <h2>Themen</h2>
+  <div class="chips">${Object.keys(TOPICS).map(c=>`<button class="chip" aria-pressed="${S.cats.includes(c)}" data-a="cat" data-v="${c}">${CAT_NAMES[c]} · ${TOPICS[c].length}</button>`).join("")}</div>
+  <h2>Mitspielende</h2>
+  ${S.players.map((p,i)=>`<div class="prow"><input type="text" value="${esc(p)}" maxlength="16" data-a="name" data-i="${i}" aria-label="Name ${i+1}">${S.players.length>2?`<button class="ghost" data-a="del" data-i="${i}" aria-label="Entfernen">✕</button>`:""}</div>`).join("")}
+  ${S.players.length<8?`<button class="ghost" style="width:100%" data-a="add">+ Person</button>`:""}
+  <h2>Einstellungen</h2>
+  ${non?`<div class="set"><span>Zeit pro Thema</span><span><input type="range" min="10" max="60" step="5" value="${S.tNon}" data-a="tNon"> <b id="v-tNon">${S.tNon}</b> s</span></div>
+  <div class="set"><span>Aktionen einblenden</span><input type="checkbox" ${S.actions?"checked":""} data-a="actions"></div>
+  <div class="set"><span>Siegpunkte</span><span><input type="range" min="5" max="20" value="${S.target}" data-a="target"> <b id="v-target">${S.target}</b></span></div>`
+  :`<div class="set"><span>Zeit pro Person</span><span><input type="range" min="30" max="120" step="10" value="${S.tRun}" data-a="tRun"> <b id="v-tRun">${S.tRun}</b> s</span></div>
+  <div class="set"><span>Runden</span><span><input type="range" min="3" max="10" value="${S.rounds}" data-a="rounds"> <b id="v-rounds">${S.rounds}</b></span></div>`}
+  <div class="set"><span>Themen vorlesen</span><input type="checkbox" ${S.voice?"checked":""} data-a="voice"></div>
+  <div class="spacer"></div>
+  <div class="sticky"><button class="primary" style="width:100%;min-height:60px;font-size:18px" data-a="start">Neues Spiel starten</button></div>`;
+}
+
+function viewRules(){
+  sheet(`<div class="top"><h1>Regeln</h1><button data-a="close">Schließen</button></div>
+  <h2>Vorbereitung</h2><ul><li>Karten nicht mischen. Alle nehmen 8 Buchstabenkarten.</li><li>Themen-Kategorien wählen und das Spiel starten. Ein Handy reicht.</li></ul>
+  <h2>NONSTOP</h2><ul>
+  <li>Alle spielen gleichzeitig. Das Handy liest ein Thema vor.</li>
+  <li>Nennt einen Begriff, der zum Thema passt und mit einem eurer Buchstaben beginnt. Dann legt ihr die Karte ab. Pro Thema dürft ihr beliebig viele Karten ablegen.</li>
+  <li>Nach Ablauf der Zeit kommt automatisch das nächste Thema. Zwischendurch kommen Aktionen. Es gilt immer nur die zuletzt angesagte Regel, bis die Runde vorbei ist.</li>
+  <li>Bei ungültiger Antwort STOP drücken. Die Karte geht zurück, die Person zieht eine Strafkarte. Im Zweifel entscheidet die Gruppe.</li>
+  <li>Die Runde endet, wenn nur noch eine Person Karten hat. Punkte: 1. Platz 3, 2. Platz 2, alle anderen 1, die letzte Person mit Karten 0. Zu dritt 2/1/0, zu zweit 1/0.</li>
+  <li>Wer zuerst die Siegpunkte erreicht, gewinnt.</li></ul>
+  <h2>RUNDE</h2><ul>
+  <li>Es spielt immer nur eine Person mit eigenem Timer. Eine zweite Person bedient das Handy und prüft die Antworten.</li>
+  <li>Gültige Antwort: NEXT drücken, das nächste Thema erscheint. Pro Person darf ein Thema übersprungen werden.</li>
+  <li>Jede abgelegte Karte zählt 1 Punkt. Nach Ablauf der Zeit ist die nächste Person dran. Wer alle 8 Karten ablegt, ist sofort fertig.</li>
+  <li>Nach der eingestellten Rundenzahl gewinnt, wer die meisten Punkte hat.</li></ul>
+  <h2>Für beide Modi</h2><ul>
+  <li>Nur der erste Buchstabe des Hauptbegriffs zählt: "das Auto" mit A, "gelbe Zitrone" mit Z.</li>
+  <li>Ä, Ö und Ü zählen wie A, O und U.</li>
+  <li>Jede Antwort darf pro Thema nur einmal vorkommen.</li>
+  <li>Fremdsprachige Begriffe sind tabu, außer eingedeutschte wie "Sneaker".</li>
+  <li>Karten umdrehen nur, wenn die Aktion es verlangt. Beim Ziehen zählt der Buchstabe, der vorher verdeckt war.</li>
+  <li>Legen zwei Personen gleichzeitig ab, zählt die zuerst abgelegte Karte. Ist das unklar, nehmen beide zurück.</li>
+  <li>Wer alle Karten abgelegt hat, ist von Regeln und Aktionen nicht mehr betroffen.</li>
+  <li>Gespielte Karten kommen unter den Stapel.</li>
+  <li>Findet niemand etwas, überspringt ihr das Thema.</li></ul>`);
+}
+
+/* ---------- Schleife ---------- */
+let loopId=null,lastT=0,prevCeil=0;
+function startLoop(){stopLoop();lastT=performance.now();loopId=setInterval(()=>{const n=performance.now(),dt=(n-lastT)/1000;lastT=n;tick(dt)},100)}
+function stopLoop(){if(loopId){clearInterval(loopId);loopId=null}}
+let T=null; // aktives Timer-Objekt {left,dur,paused,onEnd}
+function tick(dt){
+  if(!T||T.paused) return;
+  T.left-=dt;
+  const c=Math.max(0,Math.ceil(T.left));
+  if(c!==prevCeil){prevCeil=c;if(c>0&&c<=3)beep(660,.08)}
+  paintTime();
+  if(T.left<=0){beep(440,.35);const f=T.onEnd;T=null;f()}
+}
+function paintTime(){
+  if(!T) return;
+  const n=$("#tn"),b=$("#tb");
+  const low=T.left<=5;
+  if(n){n.textContent=Math.max(0,Math.ceil(T.left));n.classList.toggle("low",low)}
+  if(b){b.style.transform=`scaleX(${Math.max(0,T.left/T.dur)})`;b.parentElement.classList.toggle("low",low)}
+}
+function setTimer(dur,onEnd){T={left:dur,dur,paused:false,onEnd};prevCeil=Math.ceil(dur)}
+
+/* ---------- Start ---------- */
+function startGame(){
+  if(S.cats.length===0){S.cats=["original"]}
+  G={mode:S.mode,names:[...S.players],scores:S.players.map(()=>0),round:1,turn:0,rounds:S.rounds,target:S.target,over:false};
+  saveG();deck=[];adeck=[];
+  begin();
+}
+function begin(){
+  S.mode=G.mode;setMode(G.mode);saveS();
+  keepAwake(true);
+  if(G.mode==="nonstop") nsRound(); else rnIntro();
+}
+
+/* ---------- NONSTOP ---------- */
+let NS=null;
+function nsRound(){
+  cur="ns";closeSheet();
+  NS={n:0,since:0,rule:null,item:null,paused:false};
+  nsNext(true);
+  startLoop();
+}
+function nsNext(first){
+  NS.since++;
+  const act=!first&&S.actions&&NS.since>=3&&Math.random()<.55;
+  if(act){
+    const a=drawAction();
+    NS.item={type:"action",text:a.t};
+    if(a.k==="rule") NS.rule=a.t;
+    NS.since=0;
+    setTimer(8,nsNext);say("Aktion! "+a.t);
+  }else{
+    NS.n++;
+    NS.item={type:"topic",text:drawTopic()};
+    setTimer(S.tNon,nsNext);say(NS.item.text);
+  }
+  nsPaint();
+}
+function nsPaint(){
+  const it=NS.item;
+  app.innerHTML=`
+  <div class="stage">
+    <div class="meta">Runde ${G.round} · Thema ${NS.n} · Ziel ${G.target} Punkte</div>
+    ${NS.rule?`<div class="rule"><small>Aktive Regel</small>${esc(NS.rule)}</div>`:""}
+    <div class="kind ${it.type==="action"?"act":""}">${it.type==="action"?"AKTION":"THEMA"}</div>
+    <div class="big" data-a="reread" aria-live="polite">${esc(it.text)}</div>
+    <div class="time" id="tn">${T?Math.ceil(T.left):""}</div>
+    <div class="bar"><i id="tb"></i></div>
+  </div>
+  <div class="row"><button data-a="pause" style="min-height:64px;font-size:18px">⏸ STOP</button><button class="ghost" data-a="endround" style="min-height:64px">Runde beenden</button></div>`;
+  paintTime();
+}
+function nsPause(){
+  if(!T) return;T.paused=true;stopSay();
+  const d=document.createElement("div");d.className="overlay";d.id="pz";
+  d.innerHTML=`<h1>Pause</h1><p class="muted" style="text-align:center">Antwort prüfen, Gruppe entscheidet.</p>
+  <button class="primary" data-a="resume-ns" style="min-height:64px;font-size:18px">Weiter</button>
+  <button data-a="skip">Thema überspringen</button>
+  <button data-a="scores">Spielstand</button>
+  <button data-a="rules">Regeln</button>
+  <button class="ghost" data-a="home">Zum Menü</button>`;
+  document.body.appendChild(d);
+}
+function nsResume(){const p=$("#pz");if(p)p.remove();closeSheet();if(T){T.paused=false;lastT=performance.now()}}
+function nsSkip(){const p=$("#pz");if(p)p.remove();T=null;nsNext()}
+
+function nsEndRound(){
+  stopLoop();T=null;stopSay();const p=$("#pz");if(p)p.remove();
+  cur="place";
+  NS.order=[];
+  paintPlace();
+}
+function paintPlace(){
+  const n=G.names.length,o=NS.order;
+  const done=o.length>=n-1;
+  const pts=NUM_PTS(n);
+  app.innerHTML=`<h1>Runde ${G.round} vorbei</h1>
+  <p class="muted">Tippt die Personen in der Reihenfolge an, in der sie ihre Karten losgeworden sind. Wer übrig bleibt, hatte als Letzte oder Letzter noch Karten.</p>
+  <div class="pick">${G.names.map((nm,i)=>{
+    let k=o.indexOf(i);if(k<0&&done)k=n-1;
+    return `<button aria-pressed="${k>=0}" data-a="place" data-i="${i}" ${k>=0?"disabled":""}><span>${esc(nm)}</span><span>${k>=0?`${k+1}. Platz · +${pts[k]}`:"offen"}</span></button>`}).join("")}</div>
+  <div class="spacer"></div>
+  <div class="row"><button class="ghost" data-a="resetplace">Zurücksetzen</button><button class="primary" data-a="book" ${done?"":"disabled"}>Punkte buchen</button></div>`;
+}
+function nsBook(){
+  const n=G.names.length,o=[...NS.order];
+  for(let i=0;i<n;i++) if(!o.includes(i)) o.push(i);
+  const pts=NUM_PTS(n);
+  o.forEach((p,k)=>G.scores[p]+=pts[k]);
+  saveG();
+  showScores(true);
+}
+
+/* ---------- RUNDE ---------- */
+let RN=null;
+function rnIntro(){
+  cur="rn-intro";closeSheet();stopLoop();T=null;
+  const p=G.turn;
+  app.innerHTML=`<div class="meta" style="margin-top:18px">Runde ${G.round} von ${G.rounds}</div>
+  <div class="stage"><div class="kind">DU BIST DRAN</div><div class="big">${esc(G.names[p])}</div>
+  <p class="muted">${S.tRun} Sekunden. Eine andere Person bedient das Handy und prüft die Antworten.</p></div>
+  <div class="row"><button class="ghost" data-a="scores">Spielstand</button><button class="primary" data-a="rn-go" style="min-height:64px;font-size:18px">Los</button></div>
+  <button class="ghost" data-a="home" style="margin-top:10px">Zum Menü</button>`;
+}
+function rnGo(){
+  cur="rn";RN={count:0,skipped:false,topic:drawTopic()};
+  setTimer(S.tRun,()=>rnEnd(false));
+  say(RN.topic);rnPaint();startLoop();
+}
+function rnPaint(){
+  app.innerHTML=`<div class="stage">
+    <div class="meta">${esc(G.names[G.turn])} · Runde ${G.round} von ${G.rounds}</div>
+    <div class="cnt"><b>${RN.count}</b> von 8 Karten</div>
+    <div class="kind">THEMA</div>
+    <div class="big" data-a="reread" aria-live="polite">${esc(RN.topic)}</div>
+    <div class="time" id="tn">${T?Math.ceil(T.left):""}</div>
+    <div class="bar"><i id="tb"></i></div>
+  </div>
+  <button class="primary" data-a="rn-next" style="min-height:84px;font-size:24px;width:100%">NEXT ✓</button>
+  <div class="row" style="margin-top:10px"><button data-a="rn-skip" ${RN.skipped?"disabled":""}>Überspringen</button><button data-a="pause">⏸ Pause</button></div>`;
+  paintTime();
+}
+function rnNext(){
+  RN.count++;
+  if(RN.count>=8){beep(990,.3);return rnEnd(true)}
+  RN.topic=drawTopic();say(RN.topic);rnPaint();
+}
+function rnSkip(){if(RN.skipped)return;RN.skipped=true;RN.topic=drawTopic();say(RN.topic);rnPaint()}
+function rnPause(){
+  if(!T)return;T.paused=true;stopSay();
+  const d=document.createElement("div");d.className="overlay";d.id="pz";
+  d.innerHTML=`<h1>Pause</h1><button class="primary" data-a="resume-ns" style="min-height:64px;font-size:18px">Weiter</button>
+  <button data-a="rules">Regeln</button><button class="ghost" data-a="home">Zum Menü</button>`;
+  document.body.appendChild(d);
+}
+function rnEnd(all){
+  stopLoop();T=null;stopSay();const p=$("#pz");if(p)p.remove();
+  const p0=G.turn;G.scores[p0]+=RN.count;saveG();
+  cur="rn-res";
+  app.innerHTML=`<div class="stage"><div class="kind">${all?"ALLE KARTEN ABGELEGT":"ZEIT ABGELAUFEN"}</div>
+  <div class="big">${esc(G.names[p0])}</div><div class="cnt"><b>+${RN.count}</b> Punkte</div></div>
+  ${scoreHtml()}<div class="spacer"></div>
+  <button class="primary" data-a="rn-after" style="min-height:64px;font-size:18px">Weiter</button>`;
+}
+function rnAfter(){
+  G.turn++;
+  if(G.turn>=G.names.length){G.turn=0;G.round++}
+  if(G.round>G.rounds){return gameOver()}
+  saveG();rnIntro();
+}
+
+/* ---------- Spielstand, Ende ---------- */
+function showScores(afterBook){
+  if(!afterBook){sheet(`<div class="top"><h1>Spielstand</h1><button data-a="close">Schließen</button></div>${scoreHtml()}`);return}
+  const max=Math.max(...G.scores);
+  const leaders=G.scores.filter(s=>s===max).length;
+  if(max>=G.target&&leaders===1){return gameOver()}
+  cur="scores";
+  app.innerHTML=`<h1>Spielstand</h1><p class="muted">${max>=G.target?"Gleichstand an der Spitze. Eine weitere Runde entscheidet.":`Wer zuerst ${G.target} Punkte erreicht, gewinnt.`}</p>
+  ${scoreHtml()}<div class="spacer"></div>
+  <button class="primary" data-a="nextround" style="min-height:64px;font-size:18px">Nächste Runde</button>
+  <button class="ghost" data-a="home" style="margin-top:10px">Zum Menü</button>`;
+}
+function gameOver(){
+  stopLoop();T=null;stopSay();keepAwake(false);cur="over";
+  G.over=true;saveG();
+  const max=Math.max(...G.scores);
+  const win=G.names.filter((_,i)=>G.scores[i]===max);
+  beep(784,.15);setTimeout(()=>beep(1046,.3),160);
+  app.innerHTML=`<div class="stage"><div class="trophy">🏆</div><div class="kind">${win.length>1?"GEWONNEN":"GEWONNEN"}</div>
+  <div class="big">${win.map(esc).join(" & ")}</div></div>
+  ${scoreHtml()}<div class="spacer"></div>
+  <button class="primary" data-a="start" style="min-height:64px;font-size:18px">Neues Spiel</button>
+  <button class="ghost" data-a="home" style="margin-top:10px">Zum Menü</button>`;
+}
+
+/* ---------- Events ---------- */
+document.addEventListener("click",e=>{
+  const el=e.target.closest("[data-a]");if(!el||el.tagName==="INPUT")return;
+  const a=el.dataset.a,v=el.dataset.v,i=+el.dataset.i;
+  switch(a){
+    case "mode":S.mode=v;saveS();viewHome();break;
+    case "cat":{const k=S.cats.indexOf(v);if(k>=0){if(S.cats.length>1)S.cats.splice(k,1)}else S.cats.push(v);saveS();viewHome();break}
+    case "add":S.players.push("Spieler "+(S.players.length+1));saveS();viewHome();break;
+    case "del":S.players.splice(i,1);saveS();viewHome();break;
+    case "start":startGame();break;
+    case "resume":begin();break;
+    case "rules":viewRules();break;
+    case "close":closeSheet();break;
+    case "scores":showScores(false);break;
+    case "home":{const p=$("#pz");if(p)p.remove();stopLoop();T=null;viewHome();break}
+    case "pause":cur==="rn"?rnPause():nsPause();break;
+    case "resume-ns":nsResume();break;
+    case "skip":nsSkip();break;
+    case "reread":if(T&&!T.paused)say((NS&&cur==="ns"&&NS.item.type==="action"?"Aktion! ":"")+(cur==="rn"?RN.topic:NS.item.text));break;
+    case "endround":if(confirm("Runde beenden?"))nsEndRound();break;
+    case "place":if(!NS.order.includes(i)){NS.order.push(i);paintPlace()}break;
+    case "resetplace":NS.order=[];paintPlace();break;
+    case "book":nsBook();break;
+    case "nextround":G.round++;saveG();nsRound();break;
+    case "rn-go":rnGo();break;
+    case "rn-next":rnNext();break;
+    case "rn-skip":rnSkip();break;
+    case "rn-after":rnAfter();break;
+  }
+});
+document.addEventListener("input",e=>{
+  const el=e.target,a=el.dataset.a;if(!a)return;
+  if(a==="name"){S.players[+el.dataset.i]=el.value.slice(0,16);saveS();return}
+  if(a==="voice"||a==="actions"){S[a]=el.checked;saveS();if(a==="voice"&&el.checked)say("Test");return}
+  if(["tNon","tRun","target","rounds"].includes(a)){S[a]=+el.value;const o=$("#v-"+a);if(o)o.textContent=el.value;saveS()}
+});
+
+viewHome();
+</script>
+</body>
+</html>
