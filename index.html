@@ -48,6 +48,7 @@ input[type=text]:focus{outline:none;border-color:var(--accent)}
 .prow button{width:48px;padding:0;flex:none}
 .set{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--surface2)}
 .set input[type=range]{accent-color:var(--accent);width:150px}
+.set select{max-width:190px;min-height:44px;border-radius:12px;border:2px solid var(--surface2);background:var(--surface);color:var(--text);font:inherit;padding:0 10px}
 .set input[type=checkbox]{width:26px;height:26px;accent-color:var(--accent)}
 .spacer{flex:1}
 .sticky{position:sticky;bottom:0;padding-top:12px;background:linear-gradient(transparent,var(--bg) 30%)}
@@ -115,7 +116,7 @@ const ACTIONS = [
 const NUM_PTS = n => n===2?[1,0]: n===3?[2,1,0] : [3,2,...Array(n-3).fill(1),0];
 
 /* ---------- Zustand ---------- */
-const DEF = {mode:"nonstop",cats:["original","family"],players:["Spieler 1","Spieler 2"],tNon:25,tRun:60,target:10,rounds:5,voice:true,actions:true};
+const DEF = {mode:"nonstop",cats:["original","family"],players:["Spieler 1","Spieler 2"],tNon:25,tRun:60,target:10,rounds:5,voice:true,voiceName:"",actions:true};
 const load=(k,d)=>{try{return Object.assign({},d,JSON.parse(localStorage.getItem(k)||"{}"))}catch(e){return {...d}}};
 let S = load("bs-set",DEF);
 let G = null; try{G=JSON.parse(localStorage.getItem("bs-game")||"null")}catch(e){}
@@ -127,18 +128,23 @@ const app=$("#app");
 
 /* ---------- Sprache, Ton, Display ---------- */
 let voice=null;
+const hasSpeech="speechSynthesis" in window;
+function deVoices(){return hasSpeech?speechSynthesis.getVoices().filter(x=>/^de([-_]|$)/i.test(x.lang||"")):[]}
 function pickVoice(){
-  if(!("speechSynthesis" in window)) return;
-  const v=speechSynthesis.getVoices().filter(x=>x.lang&&x.lang.toLowerCase().startsWith("de"));
-  voice=v.find(x=>x.localService)||v[0]||null;
+  const v=deVoices();
+  voice=v.find(x=>x.name===S.voiceName)
+    ||v.find(x=>/premium|enhanced|erweitert/i.test(x.name))
+    ||v.find(x=>/^de[-_]DE/i.test(x.lang)&&x.localService)
+    ||v.find(x=>/^de[-_]DE/i.test(x.lang))
+    ||v[0]||null;
 }
-if("speechSynthesis" in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+if(hasSpeech){pickVoice();speechSynthesis.onvoiceschanged=()=>{pickVoice();if(cur==="home"&&!$(".sheet")&&!document.activeElement.matches("input,select"))viewHome()}}
 function say(t){
   if(!S.voice||!("speechSynthesis" in window)) return;
   try{
     speechSynthesis.cancel();
     const u=new SpeechSynthesisUtterance(t);
-    u.lang="de-DE"; if(voice) u.voice=voice; u.rate=1;
+    pickVoice(); u.lang=voice?voice.lang:"de-DE"; if(voice) u.voice=voice; u.rate=.98;
     speechSynthesis.speak(u);
   }catch(e){}
 }
@@ -228,6 +234,7 @@ function viewHome(){
   :`<div class="set"><span>Zeit pro Person</span><span><input type="range" min="30" max="120" step="10" value="${S.tRun}" data-a="tRun"> <b id="v-tRun">${S.tRun}</b> s</span></div>
   <div class="set"><span>Runden</span><span><input type="range" min="3" max="10" value="${S.rounds}" data-a="rounds"> <b id="v-rounds">${S.rounds}</b></span></div>`}
   <div class="set"><span>Themen vorlesen${"speechSynthesis" in window?"":" (hier nicht verfügbar)"}</span><input type="checkbox" ${S.voice?"checked":""} data-a="voice"></div>
+  ${(()=>{const v=deVoices();return v.length?`<div class="set"><span>Stimme</span><select data-a="voiceName" aria-label="Stimme"><option value="">Automatisch</option>${v.map(x=>`<option value="${esc(x.name)}" ${x.name===S.voiceName?"selected":""}>${esc(x.name)}</option>`).join("")}</select></div>`:hasSpeech?`<p class="muted">Keine deutsche Stimme gefunden. Auf dem iPhone unter Einstellungen, Bedienungshilfen, Gesprochene Inhalte, Stimmen eine deutsche Stimme laden.</p>`:""})()}
   <div class="spacer"></div>
   <div class="sticky"><button class="primary" style="width:100%;min-height:60px;font-size:18px" data-a="start">Neues Spiel starten</button></div>`;
 }
@@ -493,6 +500,7 @@ document.addEventListener("click",e=>{
 document.addEventListener("input",e=>{
   const el=e.target,a=el.dataset.a;if(!a)return;
   if(a==="name"){S.players[+el.dataset.i]=el.value.slice(0,16);saveS();return}
+  if(a==="voiceName"){S.voiceName=el.value;saveS();pickVoice();say("Hallo, so klinge ich.");return}
   if(a==="voice"||a==="actions"){S[a]=el.checked;saveS();if(a==="voice"&&el.checked)say("Test");return}
   if(["tNon","tRun","target","rounds"].includes(a)){S[a]=+el.value;const o=$("#v-"+a);if(o)o.textContent=el.value;saveS()}
 });
