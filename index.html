@@ -116,7 +116,7 @@ const ACTIONS = [
 const NUM_PTS = n => n===2?[1,0]: n===3?[2,1,0] : [3,2,...Array(n-3).fill(1),0];
 
 /* ---------- Zustand ---------- */
-const DEF = {mode:"nonstop",cats:["original","family"],players:["Spieler 1","Spieler 2"],tNon:25,tRun:60,target:10,rounds:5,voice:true,voiceName:"",actions:true};
+const DEF = {mode:"nonstop",cats:["original","family"],players:["Spieler 1","Spieler 2"],tNon:25,tRun:60,target:10,rounds:5,voice:true,tick:true,voiceName:"",actions:true};
 const load=(k,d)=>{try{return Object.assign({},d,JSON.parse(localStorage.getItem(k)||"{}"))}catch(e){return {...d}}};
 let S = load("bs-set",DEF);
 let G = null; try{G=JSON.parse(localStorage.getItem("bs-game")||"null")}catch(e){}
@@ -164,7 +164,7 @@ function sfx(n,a){
     switch(n){
       case "topic":tone(659,0,.15,"triangle");tone(988,.12,.25,"triangle");break;
       case "action":tone(220,0,.12,"sawtooth",.12);tone(330,.1,.12,"sawtooth",.12);tone(494,.2,.12,"sawtooth",.12);tone(740,.3,.3,"square",.1);break;
-      case "tick":tone(1000+(5-a)*120,0,.06,"square",.08);break;
+      case "tick":tone(650+a*750,0,.045,"square",.03+.1*a);break;
       case "end":tone(180,0,.5,"sawtooth",.2);tone(140,.05,.5,"square",.12);break;
       case "ok":tone(784,0,.1,"triangle");tone(1175,.08,.18,"triangle");break;
       case "click":tone(500,0,.05,"square",.08);break;
@@ -233,6 +233,7 @@ function viewHome(){
   <div class="set"><span>Siegpunkte</span><span><input type="range" min="5" max="20" value="${S.target}" data-a="target"> <b id="v-target">${S.target}</b></span></div>`
   :`<div class="set"><span>Zeit pro Person</span><span><input type="range" min="30" max="120" step="10" value="${S.tRun}" data-a="tRun"> <b id="v-tRun">${S.tRun}</b> s</span></div>
   <div class="set"><span>Runden</span><span><input type="range" min="3" max="10" value="${S.rounds}" data-a="rounds"> <b id="v-rounds">${S.rounds}</b></span></div>`}
+  <div class="set"><span>Tickendes Timer-Geräusch</span><input type="checkbox" ${S.tick?"checked":""} data-a="tick"></div>
   <div class="set"><span>Themen vorlesen${"speechSynthesis" in window?"":" (hier nicht verfügbar)"}</span><input type="checkbox" ${S.voice?"checked":""} data-a="voice"></div>
   ${(()=>{const v=deVoices();return v.length?`<div class="set"><span>Stimme</span><select data-a="voiceName" aria-label="Stimme"><option value="">Automatisch</option>${v.map(x=>`<option value="${esc(x.name)}" ${x.name===S.voiceName?"selected":""}>${esc(x.name)}</option>`).join("")}</select></div>`:hasSpeech?`<p class="muted">Keine deutsche Stimme gefunden. Auf dem iPhone unter Einstellungen, Bedienungshilfen, Gesprochene Inhalte, Stimmen eine deutsche Stimme laden.</p>`:""})()}
   <div class="spacer"></div>
@@ -268,14 +269,17 @@ function viewRules(){
 
 /* ---------- Schleife ---------- */
 let loopId=null,lastT=0,prevCeil=0;
-function startLoop(){stopLoop();lastT=performance.now();loopId=setInterval(()=>{const n=performance.now(),dt=(n-lastT)/1000;lastT=n;tick(dt)},100)}
+function startLoop(){stopLoop();lastT=performance.now();loopId=setInterval(()=>{const n=performance.now(),dt=(n-lastT)/1000;lastT=n;tick(dt)},50)}
 function stopLoop(){if(loopId){clearInterval(loopId);loopId=null}}
 let T=null; // aktives Timer-Objekt {left,dur,paused,onEnd}
 function tick(dt){
   if(!T||T.paused) return;
   T.left-=dt;
   const c=Math.max(0,Math.ceil(T.left));
-  if(c!==prevCeil){prevCeil=c;if(c>0&&c<=5)sfx("tick",c)}
+  if(S.tick&&!T.quiet){
+    T.nt-=dt;
+    if(T.nt<=0&&T.left>0){const f=Math.max(0,T.left/T.dur);sfx("tick",1-f);T.nt=.12+.88*Math.pow(f,1.3)}
+  }
   paintTime();
   if(T.left<=0){sfx("end");const f=T.onEnd;T=null;f()}
 }
@@ -286,7 +290,7 @@ function paintTime(){
   if(n){n.textContent=Math.max(0,Math.ceil(T.left));n.classList.toggle("low",low)}
   if(b){b.style.transform=`scaleX(${Math.max(0,T.left/T.dur)})`;b.parentElement.classList.toggle("low",low)}
 }
-function setTimer(dur,onEnd){T={left:dur,dur,paused:false,onEnd};prevCeil=Math.ceil(dur)}
+function setTimer(dur,onEnd,quiet){T={left:dur,dur,paused:false,onEnd,quiet:!!quiet,nt:1};prevCeil=Math.ceil(dur)}
 
 /* ---------- Start ---------- */
 function startGame(){
@@ -317,7 +321,7 @@ function nsNext(first){
     NS.item={type:"action",text:a.t};
     if(a.k==="rule") NS.rule=a.t;
     NS.since=0;
-    setTimer(8,nsNext);sfx("action");sayLater("Aktion! "+a.t);
+    setTimer(8,nsNext,true);sfx("action");sayLater("Aktion! "+a.t);
   }else{
     NS.n++;
     NS.item={type:"topic",text:drawTopic()};
@@ -501,7 +505,7 @@ document.addEventListener("input",e=>{
   const el=e.target,a=el.dataset.a;if(!a)return;
   if(a==="name"){S.players[+el.dataset.i]=el.value.slice(0,16);saveS();return}
   if(a==="voiceName"){S.voiceName=el.value;saveS();pickVoice();say("Hallo, so klinge ich.");return}
-  if(a==="voice"||a==="actions"){S[a]=el.checked;saveS();if(a==="voice"&&el.checked)say("Test");return}
+  if(a==="voice"||a==="actions"||a==="tick"){S[a]=el.checked;saveS();if(a==="voice"&&el.checked)say("Test");return}
   if(["tNon","tRun","target","rounds"].includes(a)){S[a]=+el.value;const o=$("#v-"+a);if(o)o.textContent=el.value;saveS()}
 });
 
