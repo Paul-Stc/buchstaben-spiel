@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14121f">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Buchstaben">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Buchstaben-Spiel</title>
 <meta name="claude:search" content="Spielleiter-App für ein Buchstabenkarten-Wortspiel nach dem Prinzip Stadt, Land, Fluss. Man wählt den Modus NONSTOP oder RUNDE, die App nennt Themen per Sprachausgabe, steuert den Timer und zählt Punkte. Dunkles Handy-Design mit großer Schrift.">
@@ -526,6 +531,7 @@ document.addEventListener("input",e=>{
 });
 
 viewHome();
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){try{navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}}
 </script>
 </body>
 </html>
