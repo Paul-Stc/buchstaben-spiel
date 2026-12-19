@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Buchstaben-Spiel</title>
+<meta name="claude:search" content="Spielleiter-App für ein Buchstabenkarten-Wortspiel nach dem Prinzip Stadt, Land, Fluss. Man wählt den Modus NONSTOP oder RUNDE, die App nennt Themen per Sprachausgabe, steuert den Timer und zählt Punkte. Dunkles Handy-Design mit großer Schrift.">
 <style>
 :root{
   --bg:#14121f; --surface:#1f1b2e; --surface2:#2a2540; --text:#f4f1ff; --muted:#a79fc4;
@@ -458,7 +459,10 @@ document.addEventListener("click",e=>{
     case "resume-ns":nsResume();break;
     case "skip":nsSkip();break;
     case "reread":if(T&&!T.paused)say((NS&&cur==="ns"&&NS.item.type==="action"?"Aktion! ":"")+(cur==="rn"?RN.topic:NS.item.text));break;
-    case "endround":if(confirm("Runde beenden?"))nsEndRound();break;
+    case "endround":
+      if(el.dataset.arm){nsEndRound()}
+      else{el.dataset.arm="1";el.textContent="Wirklich beenden?";setTimeout(()=>{if(el.isConnected){delete el.dataset.arm;el.textContent="Runde beenden"}},3000)}
+      break;
     case "place":if(!NS.order.includes(i)){NS.order.push(i);paintPlace()}break;
     case "resetplace":NS.order=[];paintPlace();break;
     case "book":nsBook();break;
