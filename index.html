@@ -142,18 +142,34 @@ function say(t){
     speechSynthesis.speak(u);
   }catch(e){}
 }
-const stopSay=()=>{try{speechSynthesis.cancel()}catch(e){}};
+const stopSay=()=>{sayTok++;try{speechSynthesis.cancel()}catch(e){}};
 let ac=null;
-function beep(freq=880,dur=.12){
+function sfx(n,a){
   try{
     ac=ac||new (window.AudioContext||window.webkitAudioContext)();
     if(ac.state==="suspended") ac.resume();
-    const o=ac.createOscillator(),g=ac.createGain();
-    o.frequency.value=freq;o.connect(g);g.connect(ac.destination);
-    g.gain.setValueAtTime(.18,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+dur);
-    o.start();o.stop(ac.currentTime+dur);
+    const t=ac.currentTime;
+    const tone=(f,s,d,ty="sine",v=.2)=>{
+      const o=ac.createOscillator(),g=ac.createGain();
+      o.type=ty;o.frequency.setValueAtTime(f,t+s);
+      g.gain.setValueAtTime(.0001,t+s);g.gain.exponentialRampToValueAtTime(v,t+s+.01);g.gain.exponentialRampToValueAtTime(.0001,t+s+d);
+      o.connect(g);g.connect(ac.destination);o.start(t+s);o.stop(t+s+d+.02);
+    };
+    switch(n){
+      case "topic":tone(659,0,.15,"triangle");tone(988,.12,.25,"triangle");break;
+      case "action":tone(220,0,.12,"sawtooth",.12);tone(330,.1,.12,"sawtooth",.12);tone(494,.2,.12,"sawtooth",.12);tone(740,.3,.3,"square",.1);break;
+      case "tick":tone(1000+(5-a)*120,0,.06,"square",.08);break;
+      case "end":tone(180,0,.5,"sawtooth",.2);tone(140,.05,.5,"square",.12);break;
+      case "ok":tone(784,0,.1,"triangle");tone(1175,.08,.18,"triangle");break;
+      case "click":tone(500,0,.05,"square",.08);break;
+      case "go":tone(523,0,.1,"triangle");tone(659,.1,.1,"triangle");tone(784,.2,.25,"triangle");break;
+      case "small":tone(784,0,.1,"triangle");tone(988,.1,.1,"triangle");tone(1318,.2,.3,"triangle");break;
+      case "win":[523,659,784,1046,784,1046,1318].forEach((f,i)=>tone(f,i*.13,.22,"triangle",.2));break;
+    }
   }catch(e){}
 }
+let sayTok=0;
+function sayLater(t,ms=380){const k=++sayTok;setTimeout(()=>{if(k===sayTok)say(t)},ms)}
 let wl=null;
 async function keepAwake(on){
   try{
@@ -252,9 +268,9 @@ function tick(dt){
   if(!T||T.paused) return;
   T.left-=dt;
   const c=Math.max(0,Math.ceil(T.left));
-  if(c!==prevCeil){prevCeil=c;if(c>0&&c<=3)beep(660,.08)}
+  if(c!==prevCeil){prevCeil=c;if(c>0&&c<=5)sfx("tick",c)}
   paintTime();
-  if(T.left<=0){beep(440,.35);const f=T.onEnd;T=null;f()}
+  if(T.left<=0){sfx("end");const f=T.onEnd;T=null;f()}
 }
 function paintTime(){
   if(!T) return;
@@ -294,11 +310,11 @@ function nsNext(first){
     NS.item={type:"action",text:a.t};
     if(a.k==="rule") NS.rule=a.t;
     NS.since=0;
-    setTimer(8,nsNext);say("Aktion! "+a.t);
+    setTimer(8,nsNext);sfx("action");sayLater("Aktion! "+a.t);
   }else{
     NS.n++;
     NS.item={type:"topic",text:drawTopic()};
-    setTimer(S.tNon,nsNext);say(NS.item.text);
+    setTimer(S.tNon,nsNext);sfx("topic");sayLater(NS.item.text);
   }
   nsPaint();
 }
@@ -371,7 +387,7 @@ function rnIntro(){
 function rnGo(){
   cur="rn";RN={count:0,skipped:false,topic:drawTopic()};
   setTimer(S.tRun,()=>rnEnd(false));
-  say(RN.topic);rnPaint();startLoop();
+  sayLater(RN.topic);rnPaint();startLoop();
 }
 function rnPaint(){
   app.innerHTML=`<div class="stage">
@@ -388,10 +404,11 @@ function rnPaint(){
 }
 function rnNext(){
   RN.count++;
-  if(RN.count>=8){beep(990,.3);return rnEnd(true)}
-  RN.topic=drawTopic();say(RN.topic);rnPaint();
+  if(RN.count>=8){sfx("small");return rnEnd(true)}
+  sfx("ok");
+  RN.topic=drawTopic();sayLater(RN.topic);rnPaint();
 }
-function rnSkip(){if(RN.skipped)return;RN.skipped=true;RN.topic=drawTopic();say(RN.topic);rnPaint()}
+function rnSkip(){if(RN.skipped)return;RN.skipped=true;RN.topic=drawTopic();sayLater(RN.topic);rnPaint()}
 function rnPause(){
   if(!T)return;T.paused=true;stopSay();
   const d=document.createElement("div");d.className="overlay";d.id="pz";
@@ -432,7 +449,7 @@ function gameOver(){
   G.over=true;saveG();
   const max=Math.max(...G.scores);
   const win=G.names.filter((_,i)=>G.scores[i]===max);
-  beep(784,.15);setTimeout(()=>beep(1046,.3),160);
+  sfx("win");
   app.innerHTML=`<div class="stage"><div class="trophy">🏆</div><div class="kind">${win.length>1?"GEWONNEN":"GEWONNEN"}</div>
   <div class="big">${win.map(esc).join(" & ")}</div></div>
   ${scoreHtml()}<div class="spacer"></div>
@@ -449,14 +466,14 @@ document.addEventListener("click",e=>{
     case "cat":{const k=S.cats.indexOf(v);if(k>=0){if(S.cats.length>1)S.cats.splice(k,1)}else S.cats.push(v);saveS();viewHome();break}
     case "add":S.players.push("Spieler "+(S.players.length+1));saveS();viewHome();break;
     case "del":S.players.splice(i,1);saveS();viewHome();break;
-    case "start":startGame();break;
+    case "start":sfx("click");startGame();break;
     case "resume":begin();break;
     case "rules":viewRules();break;
     case "close":closeSheet();break;
     case "scores":showScores(false);break;
     case "home":{const p=$("#pz");if(p)p.remove();stopLoop();T=null;viewHome();break}
-    case "pause":cur==="rn"?rnPause():nsPause();break;
-    case "resume-ns":nsResume();break;
+    case "pause":sfx("click");cur==="rn"?rnPause():nsPause();break;
+    case "resume-ns":sfx("click");nsResume();break;
     case "skip":nsSkip();break;
     case "reread":if(T&&!T.paused)say((NS&&cur==="ns"&&NS.item.type==="action"?"Aktion! ":"")+(cur==="rn"?RN.topic:NS.item.text));break;
     case "endround":
@@ -467,7 +484,7 @@ document.addEventListener("click",e=>{
     case "resetplace":NS.order=[];paintPlace();break;
     case "book":nsBook();break;
     case "nextround":G.round++;saveG();nsRound();break;
-    case "rn-go":rnGo();break;
+    case "rn-go":sfx("go");rnGo();break;
     case "rn-next":rnNext();break;
     case "rn-skip":rnSkip();break;
     case "rn-after":rnAfter();break;
